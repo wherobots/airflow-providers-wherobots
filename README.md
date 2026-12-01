@@ -136,6 +136,14 @@ The arguments for the `WherobotsRunOperator` constructor:
 > [!WARNING]
 > The `run_*` arguments are mutually exclusive, you can only specify one of them.
 
+> [!NOTE]
+> When creating a run, the operator logs only the run name, runtime, version,
+> timeout and the top-level `environment` keys; `run_python`/`run_jar`
+> definitions and `environment` values are not logged. The full payload is
+> still a template field, so it is shown in the Airflow UI's Rendered Template
+> view; source any credentials passed in `args` or `sparkConfigs` from Airflow
+> Connections or sensitive-named Variables so Airflow masks them there.
+
 The `dependencies` argument is a list of dictionaries. There are two
 types of dependencies supported.
 

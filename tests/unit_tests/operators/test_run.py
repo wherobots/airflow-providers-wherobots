@@ -257,6 +257,44 @@ class TestWherobotsRunOperator:
         rendered_payload = create_run.call_args.args[0]
         assert rendered_payload["version"] == "1.2.3"
 
+    def test_execute_does_not_log_secret_values(self, mocker: MockerFixture, dag: DAG):
+        env_secret = "env-secret-value-1f2e3d"
+        arg_secret = "arg-secret-value-4c5b6a"
+        create_run: MagicMock = mocker.patch(
+            "airflow_providers_wherobots.hooks.rest_api.WherobotsRestAPIHook.create_run",
+            return_value=run_factory.build(status=RunStatus.COMPLETED),
+        )
+        log = mocker.MagicMock()
+        mocker.patch.object(
+            WherobotsRunOperator,
+            "log",
+            new_callable=mocker.PropertyMock,
+            return_value=log,
+        )
+        operator = WherobotsRunOperator(
+            region=Region.AWS_US_WEST_2,
+            task_id="test_execute_does_not_log_secret_values",
+            name="test_run",
+            run_python={"uri": "s3://bucket/test.py", "args": [arg_secret]},
+            environment={
+                "sparkConfigs": {"spark.hadoop.fs.s3a.secret.key": env_secret}
+            },
+            dag=dag,
+        )
+        execute_operator(operator)
+
+        rendered_payload = create_run.call_args.args[0]
+        assert rendered_payload["environment"] == {
+            "sparkConfigs": {"spark.hadoop.fs.s3a.secret.key": env_secret}
+        }
+        assert rendered_payload["runPython"]["args"] == [arg_secret]
+
+        logged = "\n".join(str(call) for call in log.mock_calls)
+        assert "Creating Run" in logged
+        assert "sparkConfigs" in logged
+        assert env_secret not in logged
+        assert arg_secret not in logged
+
 
 class TestStreamLogProcessor:
     @pytest.fixture(scope="class")
