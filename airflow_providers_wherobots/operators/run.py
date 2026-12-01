@@ -29,6 +29,9 @@ class XComKey(StrEnum):
 
 POST_RUN_POLL_LOGS_INTERVAL = 3.0
 
+# Run payload fields that are not expected to carry secrets and are safe to log.
+_LOGGABLE_PAYLOAD_FIELDS = ("name", "runtime", "version", "timeoutSeconds")
+
 
 class WherobotsRunOperator(BaseOperator):
     """
@@ -172,6 +175,23 @@ class WherobotsRunOperator(BaseOperator):
             self._log_run_status(run)
         return run
 
+    def _redacted_run_payload(self) -> Dict[str, Any]:
+        """
+        Summarize the run payload for logging. Environment values and the
+        Python/JAR task definitions (including their arguments) can carry
+        secrets, so only allowlisted fields and environment variable names
+        are kept.
+        """
+        redacted: Dict[str, Any] = {
+            key: self.run_payload[key]
+            for key in _LOGGABLE_PAYLOAD_FIELDS
+            if key in self.run_payload
+        }
+        environment = self.run_payload.get("environment")
+        if isinstance(environment, dict):
+            redacted["environmentKeys"] = list(environment)
+        return redacted
+
     def execute(self, context) -> Any:
         """
         Trigger the Wherobots Run and keep polling for status until the Run ends
@@ -179,7 +199,9 @@ class WherobotsRunOperator(BaseOperator):
         with WherobotsRestAPIHook(self.wherobots_conn_id) as rest_api_hook:
             self.region = warn_for_default_region(self.region)
             self.log.info(
-                f"Creating Run in region {self.region} with payload {self.run_payload}"
+                "Creating Run in region %s with payload %s",
+                self.region,
+                self._redacted_run_payload(),
             )
             run = rest_api_hook.create_run(self.run_payload, self.region)
             if self.do_xcom_push and context:
