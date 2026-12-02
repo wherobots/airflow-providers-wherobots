@@ -141,8 +141,11 @@ The arguments for the `WherobotsRunOperator` constructor:
 > timeout and the top-level `environment` keys; `run_python`/`run_jar`
 > definitions and `environment` values are not logged. The full payload is
 > still a template field, so it is shown in the Airflow UI's Rendered Template
-> view; source any credentials passed in `args` or `sparkConfigs` from Airflow
-> Connections or sensitive-named Variables so Airflow masks them there.
+> view. Whether Airflow masks secrets there depends on the Airflow version and
+> on how the value is accessed: Connection passwords and sensitive-named
+> Variables are not reliably masked in rendered fields. Keep credentials out of
+> templated payloads (`run_python`/`run_jar` args, `environment` values such as
+> `sparkConfigs`) unless you have verified masking in your deployment.
 
 The `dependencies` argument is a list of dictionaries. There are two
 types of dependencies supported.
