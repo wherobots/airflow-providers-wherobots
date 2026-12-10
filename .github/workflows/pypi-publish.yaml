@@ -20,11 +20,13 @@ jobs:
       url: https://pypi.org/p/airflow-providers-wherobots
     permissions:
       id-token: write
+    env:
+      # Let uv provide the interpreter, as run_tests.yaml does. actions/setup-python
+      # has no Python 3.9 for the ubuntu-latest (26.04) image, and 3.9 is below the
+      # project's requires-python floor anyway.
+      UV_PYTHON: "3.12"
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v4
-        with:
-          python-version: 3.9
       - name: Install uv
         uses: astral-sh/setup-uv@v5
         with:
